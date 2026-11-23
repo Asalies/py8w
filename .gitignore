@@ -54,3 +54,5 @@ local_settings.py
 report.txt
 scores.json
 tmp_test
+data
+tmp_day18
