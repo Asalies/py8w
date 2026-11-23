@@ -10,7 +10,7 @@ grade.py：输入成绩，先挡 0–100 之外，再按 90/80/70/60 分 A–F�
 input() 拿到的永远是 str，要算数必须先 float() 或 int() 转换——这是今天最大的收获。
 f-string 里 {bmi:.2f} 是两位小数，格式说明必须写在花括号里面。
 / 得到浮点，// 是整除，% 是取余；type() 看类型，round(x, 2) 保留两位。
-.strip() 去两端空白，.split() 按空白切成列表，可以接着取 p[0]。
+.strip() 去两端空白，.split() 按空白切成列表，可以接着取 p[0](#references "citation")。
 if/elif/else 从上往下判断，第一个成立就停，后面的不再看。
 
 ### 卡在哪
@@ -282,7 +282,7 @@ Get-Content t.json -Encoding utf8 → {"备注": "中文"}，汉字保住。
 
 # 2026/11/16
 - ModuleNotFoundError 先查「是不是自己的文件挡住了」。
-    脚本名和要 import 的库同名时，当前目录（sys.path[0]）里那个同名 .py
+    脚本名和要 import 的库同名时，当前目录（sys.path[0](#references "citation")）里那个同名 .py
     会被优先导入，然后再去 import 它自己的子模块，直接失败。
     报错文案 'requests' is not a package = 单文件模块没有 __path__。
     排查顺序：print(模块.__file__) → 再 pip freeze。
@@ -292,7 +292,7 @@ Get-Content t.json -Encoding utf8 → {"备注": "中文"}，汉字保住。
     GBK字节 b'{"\xd0\xd5\xc3\xfb":"\xd5\xc5\xc8\xfd"}' 四种还原：
       encoding='gbk'         → {'姓名': '张三'}
       encoding='ISO-8859-1'  → {'ÐÕÃû': 'ÕÅÈý'}        à-ÿ 区单字节字符
-      encoding='utf-8'       → {'����': '����'}         errors='replace' → U+FFFD
+      encoding='utf-8'       → {'\ufffd\ufffd\ufffd\ufffd': '\ufffd\ufffd\ufffd\ufffd'}         errors='replace' → U+FFFD
       encoding=None          → {'俷靡': '桲ʊ'}          guess_json_utf 失败 → 回落 .text → apparent_encoding
     像汉字但读不通 = 被双字节编码误解。apparent_encoding 每次猜的可能不同
     （CP949 / big5hkscs 都出现过），不能背具体字样。
@@ -308,7 +308,7 @@ Get-Content t.json -Encoding utf8 → {"备注": "中文"}，汉字保住。
       iso-8859-1/latin-1  -> 一字节一字符，永远可逆
       gbk/big5/big5hkscs  -> 通常可逆
       errors="replace"    -> 不可逆！非法字节已被 U+FFFD 顶替，字节值丢失
-    不可逆现场：'{"����"}' 再 encode 成 utf-8 再 decode('gbk') = '{"锟斤拷"}'
+    不可逆现场：'{"\ufffd\ufffd\ufffd\ufffd"}' 再 encode 成 utf-8 再 decode('gbk') = '{"锟斤拷"}'
     字节从 15 膨胀到 31，d0 d5 c3 fb 已经不在了。
     手工三步：看码位（是否都 <= 0xFF）-> 压回字节 -> 逐个试解码。
 
@@ -337,7 +337,7 @@ Get-Content t.json -Encoding utf8 → {"备注": "中文"}，汉字保住。
     0xd0 / 0xd5 / 0xc3 落在 UTF-8 lead 区间（0xC2-0xF4）但缺合法续字节；
     0xfb 连 lead 都不可能是，直接失败。
     所以是长度膨胀，不是两个键粘成一个。
-    连带：data['姓名'] 报 KeyError，list(data.keys()) 才是 ['����']，
+    连带：data['姓名'] 报 KeyError，list(data.keys()) 才是 ['\ufffd\ufffd\ufffd\ufffd']，
     KeyError 不会提示「有个长得像的坏键」。
     改对编码会改变数据形状，已经按坏键落盘的数据要再撞一次 KeyError。
 
@@ -354,7 +354,7 @@ Get-Content t.json -Encoding utf8 → {"备注": "中文"}，汉字保住。
     更坑的是字符串和元组报这一句一模一样：'cp949' 是 5 个字符，
     for a, b, c, d in ['cp949', ...] 也报 too many。
     所以看报错文本分不出「字段太多」还是「返回的是字符串」。
-    判据只有实测：print(type(res[0]).__name__, len(res[0]))。
+    判据只有实测：print(type(res[0](#references "citation")).__name__, len(res[0](#references "citation")))。
 
 30. 同一函数两个分支返回的元组形状必须一致（今天真正的根因）。
     短路分支 return [(-1, 0, "-", "-", "含 U+FFFD，不可逆")] 是 5 个字段，
@@ -406,7 +406,172 @@ Get-Content t.json -Encoding utf8 → {"备注": "中文"}，汉字保住。
 - 至少跑 https://www.baidu.com（走第二层）和 https://www.python.org（走第一层），两个网址走不同分支才算过
 - 打印：URL / Content-Type / 有没有 charset / meta 声明 / apparent / 最终 encoding
 - 故意按错误编码读一次，把乱码原样打印出来
-- 正则 <title>(.*?)</title>，Flags 写 re.S | re.I
+- 正则 `<title>`(.*?)`</title>`，Flags 写 re.S | re.I
 - 存 data/page.html（newline=""）和 data/info.json（ensure_ascii=False），存完读回验证
 - 补交加练：一行代码证明 r.text 由 r.content 按 r.encoding 解码而来
 - 遗留：11/17 加练（mojibake 怎么来的、能不能还原）未交；candidates() 的元组形状还没修
+
+---
+
+# 2026/11/17 – 11/23（补记于 11/23，依据对话记录，非当天落盘）
+
+> 更正：11/17、11/18 其实已在旧文件里（`## 11/17 编码`、`## 11/18 编码续 + 综合任务`，条目 24–34 已落盘）；
+> 真正没写进 note.md 的是 **11/19–11/23 这五天**。补记只写有命令输出或实测支撑的部分；没凭证的不写。
+
+### 11/19–11/21 day18 三次降级
+- 11/19 要求独立写 day18 → 未写出。11/20 改逐行填空（只留 A=`m.group(1)`、B=`resp.content`）→ 仍未写出。
+- 11/21 再改为「今天不写 day18，只做无网络无正则的脊椎实验」→ 三段实验全部跑通，数据进条目 35、36、37。
+- 11/22 判定：day17/day18 属**第 5 周**（网络请求）主题，不是第 3 周交付物，不挡第 3 周晋级。
+  旧条目 L405「11/19：day18.py 端到端跑通」的计划作废，改挂 11/30 起。
+
+### 11/22 复盘日：站点复测，推翻两条旧结论
+- 复测三个站点，**新浪旧结论正式作废**（见条目 38、39）。
+- 新事实：真实站点字节数逐日变，不能当回归基线（见条目 40）。
+
+### 11/23 第 3 周交付物：venv 真重建闭环（首次由命令认定，不是由我觉得「差不多」认定）
+- 用户机器实测链：`Remove-Item -Recurse -Force .\.venv` → `Test-Path` = **False
+` → `python -m venv .venv` →
+  `sys.prefix` = `D:\Project\py8w\.venv` → `pip --version` 路径含 `.venv` →
+  `python -m pip freeze` **连打两次均空** → `pip install -r requirements.txt` 装出 5 包
+  （certifi 2026.10.23 / charset-normalizer 3.5.2 / idna 3.20 / requests 2.34.2 / urllib3 2.8.0）→
+  `Compare-Object requirements.txt _rebuild_check.txt` **无输出** → `python .\day16.py` 跑通。
+- Git：`M .gitignore` 与 `A tmp_day18/page.html` 同时出现 → 撞见条目 45 的规则现场。
+
+---
+
+# 2026/11/23 知识条目（接旧编号 34，从 35 起，旧编号一个不动）
+
+## 一、脊椎图（本周期唯一主图）
+
+```
+        人看的                                          机器跑的
+   +----------+  encode(表名)  +----------+  decode(表名)  +----------+
+   |  字符串   | -------------->|   字节    | -------------->|  字符串   |
+   +----------+                +----------+                +----------+
+                                   ^
+                                   |
+                     encoding 就是这张表的名字
+                     (utf-8 / gbk / ISO-8859-1 / ...)
+```
+
+一根脊椎，两节骨头：**字符串 <-> 字节**。门叫 `encode` / `decode`，钥匙只有一个参数：**表名**。
+
+35. **网络上只跑字节。** `r.content` 是一坨还没查表的字节，它自己不知道自己是什么字。
+    所以「抓到了」不等于「读到了」，中间必须过一次表。
+
+36. **`encoding` 就是那张表的名字。** 字符串 -> 字节是 `encode`，字节 -> 字符串是 `decode`，
+    两步都只认这一个参数。表名不同，同一串汉字的字节长度就不同：
+    11/21 实测 `'姓名'` len=2 → `.encode('gbk')` 4 字节 → `.encode('utf-8')` 6 字节。
+
+37. **来回必须同一张表；错两次里有的一次能救、一次救不回。**
+    11/21 实测：gbk 字节用 latin1 读得 `ÐÕÃû`，而 `'ÐÕÃû'.encode('latin1').decode('gbk') == '姓名'` 为 **True**（**可逆，能救**）。
+    但 gbk 字节用 utf-8 读报 `invalid continuation byte`；一旦加 `errors="replace"` 得到 4 个 `U+FFFD`，
+    再 `.encode('utf-8').decode('gbk')` 得 `'锟斤拷锟斤拷'`（**不可逆，救不回**）。
+    连旧条目 27：`U+FFFD` 是长度膨胀，不是粘成一个字符。
+    判据：**能救的是「换错表」，不能救的是「换错表 + 补了替换字符」**。
+
+38. **表名三层依据，权威性递减。** ① 响应头 `charset=`（服务器亲口说）
+    ② 前 2–4 KB 的 `<meta charset>`（页面自己标） ③ `apparent_encoding`（猜）。
+    旧条目 32 已定此规则；11/22 复测把它落到具体位置：
+    python.org 头有 charset **且** meta 也有（pos=327）→ 判第 1 层，requests 自算 `utf-8`；
+    baidu（meta pos=94）、sina（meta pos=140）头无 charset、meta 有 → 判第 2 层，
+    而 requests 自算是 **`ISO-8859-1`**。
+
+39. **旧条目 33 部分作废（2026-11-22 复测推翻）。**
+    原文「www.sina.com.cn 同上（无 charset → encoding=ISO-8859-1）」**已错**：
+    11/22 复测 sina 的 meta 里有 `charset`，pos=140，**第 2 层命中，正确 encoding 是 `utf-8`**。
+    另：原文「www.163.com 403 / www.qq.com 501」是当时的站点状态，不作为今日结论。
+    保留仍然成立的部分：`text/html` 不带 charset 时 requests 回落 `ISO-8859-1`。
+
+40. **真实站点字节数逐日变，不能当回归基线。**
+    baidu 2381 → 17143（约 7 倍），python.org 52028 → 52252，sina 403116 → 399903。
+    **能当基线的只有三样：层判据 + encoding + title 读出来通不通顺。**
+
+41. **`r.text` 不是第二种数据，它就是 `r.content.decode(r.encoding)`。**
+    表名由 requests 替你选：无 charset 且属文本类型 → `ISO-8859-1`。
+    所以标题乱码时**先怀疑表名，别怀疑抓取**。自己查表（`content` + 自己判层 + `decode`）才算学会。
+
+42. **存盘 `newline=""` 是为了别把 `\n` 换成 `\r\n`；验证只有一条正路 `read_bytes().decode(表名)`。**
+    11/21 最小复现：`t='a\r\nb\nc\r'`（len=7，`\r` 2 个、`\n` 2 个）
+    → 漏 `newline` 盘上变 `b'a\r\r\nb\r\nc\r'` **9 字节**；写对 `newline=""` 盘上 7 字节。
+    **两种情况文本模式读回都是 False，只有字节模式读回 True。**
+    这条比旧条目 28 更硬：28 只说「长度一样但 == False」，这里给出字节数和唯一正路。
+
+## 二、venv / pip（第 3 周交付物）
+
+43. **真重建的按钮是 `Remove-Item`，不是 `python -m venv .venv`。**
+    对**已存在**的目录再跑 `python -m venv .venv`：`rc=0`、零警告、**旧包一个没掉**（实测 1 行 → 1 行）。
+    这是「不报错的错」里最危险的一种：它会让 README 的复现测试变成**自证的假凭证**——
+    你测了、通过了，别人照样跑不起来。
+    `--clear` 是否清干净：**未在干净环境验证，不写结论**。
+
+44. **全新 venv `pip freeze` = 0 行，这是照妖镜。**
+    旧条目 L237「freeze 0 行 → 5 行」是这条的第一次记录；11/23 是第一次**全流程闭环**（见上节实测链）。
+    规矩：`Remove-Item` 之后必须跟 `Test-Path` 和 `pip freeze`，两个验证步专门堵 43 的假动作。
+
+45. **`.gitignore` 只对未跟踪文件生效。**（与旧条目 L214 是同一规则的两面，不矛盾）
+    L214 说的是**未跟踪**文件被规则拦掉 → `git add` 静默跳过；
+    本条说的是**已跟踪 / 已进索引**的文件，规则拦不住 → `git add` 照样加、`git commit` 照样提交。
+    11/23 现场：`M .gitignore` 与 `A tmp_day18/info.json`、`A tmp_day18/page.html` 同时存在。
+    解法：`git rm --cached -r tmp_day18`（**必须带 `--cached`**，不带就删磁盘文件）。
+    自查：`git check-ignore -v <路径>` —— 有输出 = 规则命中并显示第几行；**无输出 = 那条规则根本没管住它**。
+
+46. **「清空未提交记录」有三种，后果完全不同。**
+    ① 退回不丢内容：`git restore --staged .`（`A`→`??`、`M`→` M`，**status 不会变空**）
+    ② 合法消失：`git commit`（唯一让 status 变空的正路）
+    ③ 真丢弃：`git restore .` + `git clean -fd` ★不可撤销
+    判据全在 `git status -sb` 的**第一列**：出现在第一列 = 已进索引。
+
+47. **`git add .\day17.py .\note.md` 在两者无改动时是空操作。**
+    提示符直接跳回下一行，什么也不说。判据：`git status -sb` 里有没有出现 `A`/`M`。
+    同族旧例：L188「row 取值下标从 1 开始」也是「执行了但意图没达成」。
+
+48. **「已提交 / 已推送」只认命令输出，不认任何一方自述。**
+    凭证两条：`git log -1 --format="%h %ci %s"` + `git status -sb` 首行 `## main...origin/main` 且下面不列东西。
+
+49. **`pip freeze` 默认不列 `pip` 自己（`--all` 才显），所以配方不会被 pip 升级弄脏。**
+    实测：`pip freeze` = `['idna==3.20']`，`pip freeze --all` = `['idna==3.20','pip==25.0.1']`。
+    这解释了 11/23 一件反直觉的事：pip 从 24.0 升到 26.3，`Compare-Object` 仍然无输出。
+    **不是「什么都没改」，是这条隐藏规则在起作用。** 同族：L216「两个 pip 不是冲突」。
+
+50. **`requirements.txt` 的编码会静默改变结果。**
+    GBK + 中文注释 → `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xd6`，**rc=2**；
+    UTF-8 / UTF-8+BOM / UTF-16LE+BOM 三种都能解析；
+    **空文件 rc=0，静默成功、什么都不装**。
+    同一 BOM 命运随工具不同（连 L280）：`json.load` 当场崩（须 `utf-8-sig`），`pip` 吃掉照样读。
+    提炼句：**报错的程序比安静的程序善良**——pip 用 `strict`，`r.text` 用 `errors="replace"`。
+
+## 三、跨机器 / 跨版本
+
+51. **PowerShell 重定向的默认编码随大版本变，结论不许跨版本搬。**
+    PS **5.1.26100**：`pip --version > r1.txt` 落盘头 12 字节 `FF FE 70 00 69 00 70 00 20 00 32 00` = **UTF-16LE+BOM**；
+    `Set-Content -Value 'requests'` = 无 BOM。
+    用户机器 PS **7.6.9**：需自验 `Get-Content -AsByteStream -TotalCount 4`（PS7）/ `-Encoding Byte`（PS5.1）。
+    **此项用户侧未回报，仍是待验，不算结论。**
+
+## 四、伏笔（11/29 复盘处理）
+
+52. **README 复现目前依赖 jsonplaceholder 在线。** 断网时 `day16.py` 必挂。
+    需加离线冒烟，或在 README 注明联网前提。
+    连带待查：`data/` 是否被误写进 `.gitignore`——它是 `day16.py` 的输出目录，
+    11/23 首张图有 `?? data/`、次张图消失，两种情况含义相反。
+
+## 五、教练侧规矩（元条目，与 Python 无关但影响验收）
+
+53. **验收标准只能长在双方都见过的实物上。**
+    「脊椎图五句话」被催了 3 天，而那张图此前从未正式交付——**欠账在教练侧，不在学习者侧**。
+    规则：任何口头交付要求，先落成图 / 代码 / 文件交到手上，**计时从实物到手那刻起算**。
+    风险词三个：讲过、说过、你应该知道。
+
+---
+
+### 编号体系说明（结掉挂了 6 天的 A/B/C）
+- 1–6：11/15 复盘小节内部序号（L211–L216）。
+- **7–21 从未存在过**，不是被删。
+- 22 起：全文知识条目编号，旧文件最大 **34**。
+- 11/23 起：接 **35**，旧编号一个不动（**C 方案**，A 方案全文重编会让 L211–L216 的引用全部错位）。
+
+### 明天从哪继续
+- 0–25′：合上本文件口述脊椎图。过关线放低：**画得出三框两箭头 + 前三句顺 + 第四句敢认「这条我不知道怎么说」= 算过**。
+- 第 4 周选题三候选：真实自用 / 能自动重复 / 能导出结果，每个附「我上周做它花了几分钟」。不许是爬虫、不许是记账本。
+- 11/30 起：day18 端到端（第 5 周正式内容），`candidates()` 元组形状随之带走。
